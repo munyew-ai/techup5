@@ -84,12 +84,56 @@ const App: React.FC = () => {
   };
 
   const fetchCart = async () => {
+    try {
+      const response = await fetch("/api/cart", {
+        method: "GET",
+        credentials: "include",
+      });
+      if (response.ok) {
+        const data = await response.json();
+        setCart(data);
+      } else {
+        console.error("Error fetching cart:", response.statusText);
+      }
+    } catch (error) {
+      console.error("Error fetching cart:", error);
+    }
   };
 
   const addToCart = async (productId: string) => {
+    try {
+      const response = await fetch("/api/cart", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({ productId }),
+      });
+      if (response.ok) {
+        setCart((prev) => [...prev, productId]);
+      } else {
+        console.error("Error adding to cart:", response.statusText);
+      }
+    } catch (error) {
+      console.error("Error adding to cart:", error);
+    }
   };
 
   const removeFromCart = async (productId: string) => {
+    try {
+      const response = await fetch("/api/cart", {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({ productId }),
+      });
+      if (response.ok) {
+        setCart((prev) => prev.filter((id) => id !== productId));
+      } else {
+        console.error("Error removing from cart:", response.statusText);
+      }
+    } catch (error) {
+      console.error("Error removing from cart:", error);
+    }
   };
 
   const rotateKickerText = () => {

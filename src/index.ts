@@ -32,23 +32,105 @@ app.use("/dist", express.static(join(__dirname, "../dist")));
 // Cart endpoints ---
 
 app.get("/api/cart", async (req: Request, res: Response) => {
+  const userName = req.cookies?.user;
+  if (!userName) {
+    return res.status(401).json({ error: "Not logged in" });
+  }
+  try {
+    const cartItems = await db`
+      SELECT p.id
+      FROM carts c
+      JOIN users u ON c.user_id = u.id
+      JOIN products p ON c.product_id = p.id
+      WHERE u.name = ${userName}
+    `;
+    res.json(cartItems.map((item) => item.id));
+  } catch (error) {
+    console.error("Error fetching cart:", error);
+    res.status(500).json({ error: "Internal server error" });
+  }
 });
 
 app.post("/api/cart", async (req: Request, res: Response) => {
+  const userName = req.cookies?.user;
+  if (!userName) {
+    return res.status(401).json({ error: "Not logged in" });
+  }
+  const { productId } = req.body;
+  if (!productId) {
+    return res.status(400).json({ error: "productId is required" });
+  }
+  try {
+    const [user] = await db`SELECT id FROM users WHERE name = ${userName}`;
+    if (!user) {
+      return res.status(404).json({ error: "User not found" });
+    }
+    await db`
+      INSERT INTO carts (user_id, product_id)
+      VALUES (${user.id}, ${productId})
+      ON CONFLICT DO NOTHING
+    `;
+    res.json({ success: true });
+  } catch (error) {
+    console.error("Error adding to cart:", error);
+    res.status(500).json({ error: "Internal server error" });
+  }
 });
 
 app.delete("/api/cart", async (req: Request, res: Response) => {
+  const userName = req.cookies?.user;
+  if (!userName) {
+    return res.status(401).json({ error: "Not logged in" });
+  }
+  const { productId } = req.body;
+  if (!productId) {
+    return res.status(400).json({ error: "productId is required" });
+  }
+  try {
+    const [user] = await db`SELECT id FROM users WHERE name = ${userName}`;
+    if (!user) {
+      return res.status(404).json({ error: "User not found" });
+    }
+    await db`
+      DELETE FROM carts
+      WHERE user_id = ${user.id} AND product_id = ${productId}
+    `;
+    res.json({ success: true });
+  } catch (error) {
+    console.error("Error removing from cart:", error);
+    res.status(500).json({ error: "Internal server error" });
+  }
 });
 
 // Auth endpoints ---
 
 app.get("/api/auth/user", async (req: Request, res: Response<{user: string | null}>) => {
+  const userName = req.cookies?.user;
+  res.json({ user: userName || null });
 });
 
 app.post("/api/auth/login", async (req: Request, res: Response) => {
+  const { name } = req.body;
+  if (!name) {
+    return res.status(400).json({ error: "name is required" });
+  }
+  try {
+    await db`
+      INSERT INTO users (name)
+      VALUES (${name})
+      ON CONFLICT (name) DO NOTHING
+    `;
+    res.cookie("user", name, { httpOnly: true });
+    res.json({ success: true });
+  } catch (error) {
+    console.error("Error logging in:", error);
+    res.status(500).json({ error: "Internal server error" });
+  }
 });
 
 app.post("/api/auth/logout", (req: Request, res: Response) => {
+  res.clearCookie("user");
+  res.json({ success: true });
 });
 
 // Product endpoints ---
